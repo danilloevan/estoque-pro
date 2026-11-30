@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Movimentacoes de Estoque | EstoquePro UFC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/apis/painel.api.js"></script>
+    <script src="/js/apis/produto.api.js"></script>
+    <script src="/js/apis/movimentacao.api.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/paginas/movimentacoes.pagina.js"></script>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased" x-data="paginaMovimentacoes()" x-init="inicializar()">
+    <div class="h-screen h-[100dvh] flex overflow-hidden">
+        <div id="slot-sidebar"></div>
+
+        <div class="flex-1 flex flex-col min-w-0 h-full">
+            <div id="slot-topbar"></div>
+
+            <main class="flex-1 min-h-0 overflow-y-auto">
+                <div class="p-4 lg:p-8 max-w-7xl w-full mx-auto">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <!-- Coluna Esquerda: Formulario de Registro de Movimentacao -->
+                    <div class="lg:col-span-5">
+                        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">
+                                    Registrar Movimentacao de Estoque
+                                </h2>
+                            </div>
+
+                            <form @submit.prevent="registrarMovimentacao()" class="p-5 space-y-4">
+                                <!-- Seletor de Tipo -->
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Tipo de Operacao *</label>
+                                    <div class="grid grid-cols-3 gap-2">
+                                        <button
+                                            type="button"
+                                            @click="selecionarTipo('ENTRADA')"
+                                            class="py-2.5 px-3 rounded-xl text-xs font-bold border text-center transition"
+                                            :class="formulario.tipo === 'ENTRADA'
+                                                ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow-xs'
+                                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'"
+                                        >
+                                            + ENTRADA
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="selecionarTipo('SAIDA')"
+                                            class="py-2.5 px-3 rounded-xl text-xs font-bold border text-center transition"
+                                            :class="formulario.tipo === 'SAIDA'
+                                                ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow-xs'
+                                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'"
+                                        >
+                                            - SAIDA
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="selecionarTipo('AJUSTE')"
+                                            class="py-2.5 px-3 rounded-xl text-xs font-bold border text-center transition"
+                                            :class="formulario.tipo === 'AJUSTE'
+                                                ? 'bg-indigo-600 hover:bg-indigo-700 text-white border-indigo-600 shadow-xs'
+                                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'"
+                                        >
+                                            = AJUSTE
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Produto -->
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Produto *</label>
+                                    <select
+                                        required
+                                        x-model="formulario.produtoId"
+                                        class="w-full px-3.5 py-2.5 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-indigo-600"
+                                    >
+                                        <option value="">Selecione um produto...</option>
+                                        <template x-for="prod in produtos" :key="prod.id">
+                                            <option
+                                                :value="prod.id"
+                                                x-text="prod.codigoSku + ' — ' + prod.nome + ' (Saldo: ' + prod.estoqueAtual + ' ' + prod.unidade + ')'"
+                                            ></option>
+                                        </template>
+                                    </select>
+                                </div>
+
+                                <!-- Card de Previsao de Saldo em Tempo Real -->
+                                <template x-if="produtoSelecionado">
+                                    <div
+                                        class="p-3.5 rounded-xl border text-xs space-y-2"
+                                        :class="!previsaoSaldo.valido
+                                            ? 'bg-rose-50 border-rose-300 text-rose-900'
+                                            : (previsaoSaldo.alertaReposicao ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700')"
+                                    >
+                                        <div class="flex items-center justify-between">
+                                            <span class="font-semibold">Simulacao de Saldo:</span>
+                                            <span
+                                                class="px-2 py-0.5 rounded font-bold text-[10px] uppercase"
+                                                :class="!previsaoSaldo.valido
+                                                    ? 'bg-rose-200 text-rose-800'
+                                                    : (previsaoSaldo.alertaReposicao ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800')"
+                                                x-text="!previsaoSaldo.valido ? 'SALDO INSUFICIENTE' : (previsaoSaldo.alertaReposicao ? 'FICARA EM ALERTA' : 'SALDO REGULAR')"
+                                            ></span>
+                                        </div>
+                                        <div class="grid grid-cols-3 gap-2 pt-1 text-center">
+                                            <div class="bg-white/80 rounded-lg p-2 border border-slate-200/60">
+                                                <div class="text-[10px] text-slate-400 uppercase">Atual</div>
+                                                <div class="font-bold text-sm" x-text="previsaoSaldo.saldoAnterior"></div>
+                                            </div>
+                                            <div class="bg-white/80 rounded-lg p-2 border border-slate-200/60">
+                                                <div class="text-[10px] text-slate-400 uppercase">Novo Saldo</div>
+                                                <div class="font-extrabold text-sm" x-text="previsaoSaldo.saldoNovo"></div>
+                                            </div>
+                                            <div class="bg-white/80 rounded-lg p-2 border border-slate-200/60">
+                                                <div class="text-[10px] text-slate-400 uppercase">Minimo</div>
+                                                <div class="font-bold text-sm" x-text="previsaoSaldo.estoqueMinimo"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <!-- Quantidade -->
+                                <div>
+                                    <label
+                                        class="block text-xs font-bold text-slate-700 mb-1"
+                                        x-text="formulario.tipo === 'AJUSTE' ? 'Novo Saldo Fisico Contado *' : 'Quantidade a Movimentar *'"
+                                    ></label>
+                                    <input
+                                        type="number"
+                                        step="1"
+                                        inputmode="numeric"
+                                        :min="formulario.tipo === 'AJUSTE' ? '0' : '1'"
+                                        required
+                                        x-model="formulario.quantidade"
+                                        @keydown="if(['.', ',', 'e', 'E', '-', '+'].includes($event.key)) $event.preventDefault()"
+                                        @input="normalizarQuantidadeInteira($event)"
+                                        class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600"
+                                    />
+                                </div>
+
+                                <!-- Motivo -->
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Motivo da Movimentacao *</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        x-model="formulario.motivo"
+                                        list="lista-motivos"
+                                        placeholder="Selecione ou digite o motivo..."
+                                        class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600"
+                                    />
+                                    <datalist id="lista-motivos">
+                                        <template x-for="m in (motivosPorTipo[formulario.tipo] || [])" :key="m">
+                                            <option :value="m"></option>
+                                        </template>
+                                    </datalist>
+                                </div>
+
+                                <!-- Observacao -->
+                                <div>
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Observacao / Documento</label>
+                                    <textarea
+                                        rows="2"
+                                        x-model="formulario.observacao"
+                                        placeholder="Ex: Nota Fiscal, solicitante, lote ou motivo detalhado..."
+                                        class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600"
+                                    ></textarea>
+                                </div>
+
+                                <button
+                                    type="submit"
+                                    :disabled="registrando || !previsaoSaldo.valido"
+                                    class="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition disabled:opacity-50"
+                                >
+                                    <span x-text="registrando ? 'Processando...' : 'Confirmar ' + formulario.tipo"></span>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Coluna Direita: Historico de Movimentacoes -->
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Filtrar por Tipo</label>
+                                    <select
+                                        x-model="filtros.tipo"
+                                        @change="carregarMovimentacoes()"
+                                        class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white"
+                                    >
+                                        <option value="TODOS">Todos os tipos</option>
+                                        <option value="ENTRADA">Entradas</option>
+                                        <option value="SAIDA">Saidas</option>
+                                        <option value="AJUSTE">Ajustes</option>
+                                    </select>
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Buscar no Historico</label>
+                                    <input
+                                        type="text"
+                                        x-model="filtros.busca"
+                                        @input.debounce.300ms="carregarMovimentacoes()"
+                                        placeholder="Produto, SKU, motivo ou observacao..."
+                                        class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">
+                                    Historico de Movimentacoes (<span x-text="movimentacoes.length"></span>)
+                                </h3>
+                            </div>
+
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50/70 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                            <th class="py-3 px-4">Data / Hora</th>
+                                            <th class="py-3 px-4">Produto</th>
+                                            <th class="py-3 px-4">Tipo</th>
+                                            <th class="py-3 px-4 text-right">Qtd</th>
+                                            <th class="py-3 px-4 text-right">Evolucao de Saldo</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 text-xs">
+                                        <template x-if="movimentacoes.length === 0">
+                                            <tr>
+                                                <td colspan="5" class="py-12 text-center text-slate-500">
+                                                    Nenhuma movimentacao encontrada.
+                                                </td>
+                                            </tr>
+                                        </template>
+                                        <template x-for="mov in movimentacoes" :key="mov.id">
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="py-3 px-4 text-slate-500 whitespace-nowrap" x-text="formatarDataHora(mov.criadoEm)"></td>
+                                                <td class="py-3 px-4">
+                                                    <div class="font-mono text-[11px] text-slate-400" x-text="mov.produtoSku"></div>
+                                                    <div class="font-bold text-slate-900" x-text="mov.produtoNome"></div>
+                                                    <div class="text-[11px] text-slate-500" x-text="mov.motivo + (mov.observacao ? ' • ' + mov.observacao : '')"></div>
+                                                </td>
+                                                <td class="py-3 px-4">
+                                                    <span
+                                                        class="px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                                                        :class="{
+                                                            'bg-emerald-100 text-emerald-700': mov.tipo === 'ENTRADA',
+                                                            'bg-rose-100 text-rose-700': mov.tipo === 'SAIDA',
+                                                            'bg-blue-100 text-blue-700': mov.tipo === 'AJUSTE'
+                                                        }"
+                                                        x-text="mov.tipo"
+                                                    ></span>
+                                                </td>
+                                                <td class="py-3 px-4 text-right font-bold" x-text="formatarNumero(mov.quantidade) + ' ' + mov.produtoUnidade"></td>
+                                                <td class="py-3 px-4 text-right whitespace-nowrap">
+                                                    <span class="text-slate-400" x-text="formatarNumero(mov.estoqueAnterior)"></span>
+                                                    <span class="mx-1 text-slate-400">→</span>
+                                                    <strong class="text-slate-900" x-text="formatarNumero(mov.estoqueNovo)"></strong>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                </div>
+            </main>
+
+            <div id="slot-footer"></div>
+        </div>
+    </div>
+
+    <div id="slot-toasts"></div>
+</body>
+</html>

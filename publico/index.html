@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Painel & Alertas de Reposicao | EstoquePro UFC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/apis/painel.api.js"></script>
+    <script src="/js/apis/movimentacao.api.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/paginas/painel.pagina.js"></script>
+</head>
+
+<body class="bg-slate-100 text-slate-800 antialiased" x-data="paginaPainel()" x-init="inicializar()">
+    <div class="h-screen h-[100dvh] flex overflow-hidden">
+        <!-- Sidebar Compartilhada -->
+        <div id="slot-sidebar"></div>
+
+        <!-- Conteudo Principal -->
+        <div class="flex-1 flex flex-col min-w-0 h-full">
+            <!-- Topbar Compartilhada -->
+            <div id="slot-topbar"></div>
+
+            <main class="flex-1 min-h-0 overflow-y-auto">
+                <div class="p-4 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
+                    <!-- Cards de Indicadores (KPIs) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                        <!-- Card 1: Total de Produtos -->
+                        <div
+                            class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex items-start justify-between">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Catalogo de
+                                    SKUs</span>
+                                <div class="text-2xl font-extrabold text-slate-900 mt-1"
+                                    x-text="metricas.totalProdutos">0</div>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    <span class="font-semibold text-slate-700"
+                                        x-text="formatarNumero(metricas.totalItensFisicos)">0</span> unidades em estoque
+                                </p>
+                            </div>
+                            <div
+                                class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                <i data-lucide="package" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+
+                        <!-- Card 2: Alertas de Reposicao -->
+                        <div
+                            class="bg-white rounded-2xl p-5 border border-rose-200 shadow-2xs flex items-start justify-between">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Alertas de
+                                    Reposicao</span>
+                                <div class="text-2xl font-extrabold text-rose-600 mt-1"
+                                    x-text="metricas.totalAlertasReposicao">0</div>
+                                <div class="flex items-center gap-2 mt-1 text-xs">
+                                    <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold"
+                                        x-text="metricas.produtosZerados + ' zerados'"></span>
+                                    <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold"
+                                        x-text="metricas.produtosCriticos + ' criticos'"></span>
+                                </div>
+                            </div>
+                            <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                                <i data-lucide="bell-ring" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+
+                        <!-- Card 3: Valor Financeiro do Estoque -->
+                        <div
+                            class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex items-start justify-between">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Valor em Estoque
+                                    (Custo)</span>
+                                <div class="text-2xl font-extrabold text-slate-900 mt-1"
+                                    x-text="formatarMoeda(metricas.valorTotalCusto)">R$ 0,00</div>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    Venda estimada: <span class="font-semibold text-emerald-700"
+                                        x-text="formatarMoeda(metricas.valorTotalVenda)"></span>
+                                </p>
+                            </div>
+                            <div
+                                class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                <i data-lucide="wallet" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+
+                        <!-- Card 4: Movimentacoes Registradas -->
+                        <div
+                            class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex items-start justify-between">
+                            <div>
+                                <span
+                                    class="text-xs font-bold uppercase tracking-wider text-slate-600">Movimentacoes</span>
+                                <div class="text-2xl font-extrabold text-slate-900 mt-1"
+                                    x-text="metricas.totalMovimentacoes">0</div>
+                                <p class="text-xs text-slate-500 mt-1">
+                                    <span class="text-emerald-600 font-semibold"
+                                        x-text="metricas.totalEntradas + ' entradas'"></span> •
+                                    <span class="text-rose-600 font-semibold"
+                                        x-text="metricas.totalSaidas + ' saidas'"></span>
+                                </p>
+                            </div>
+                            <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                                <i data-lucide="activity" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Secao Central: Tabela de Alertas de Reposicao -->
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                        <div
+                            class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Painel de
+                                        Alertas de Reposicao</h2>
+                                    <span class="px-2.5 py-0.5 text-xs font-bold rounded-full"
+                                        :class="alertasReposicao.length > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'"
+                                        x-text="alertasReposicao.length + ' produto(s)'"></span>
+                                </div>
+                                <p class="text-xs text-slate-500 mt-0.5">
+                                    Produtos cujo <strong>estoque atual</strong> atingiu ou ficou abaixo do
+                                    <strong>estoque minimo</strong> parametrizado.
+                                </p>
+                            </div>
+
+                            <!-- Filtros Rapidos de Alerta -->
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div class="relative">
+                                    <input type="text" x-model="buscaAlerta" placeholder="Buscar SKU ou produto..."
+                                        class="pl-3 pr-3 py-1.5 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-500 w-48" />
+                                </div>
+                                <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-medium">
+                                    <button @click="filtroSituacaoAlerta = 'TODOS'"
+                                        class="px-2.5 py-1 rounded-lg transition"
+                                        :class="filtroSituacaoAlerta === 'TODOS' ? 'bg-indigo-600 text-white shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'">
+                                        Todos (<span x-text="alertasReposicao.length"></span>)
+                                    </button>
+                                    <button @click="filtroSituacaoAlerta = 'ZERADO'"
+                                        class="px-2.5 py-1 rounded-lg transition"
+                                        :class="filtroSituacaoAlerta === 'ZERADO' ? 'bg-indigo-600 text-white shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'">
+                                        Zerados (<span x-text="metricas.produtosZerados"></span>)
+                                    </button>
+                                    <button @click="filtroSituacaoAlerta = 'CRITICO'"
+                                        class="px-2.5 py-1 rounded-lg transition"
+                                        :class="filtroSituacaoAlerta === 'CRITICO' ? 'bg-indigo-600 text-white shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'">
+                                        Criticos (<span x-text="metricas.produtosCriticos"></span>)
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr
+                                        class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                        <th class="py-3 px-4">Situacao</th>
+                                        <th class="py-3 px-4">SKU / Produto</th>
+                                        <th class="py-3 px-4">Categoria</th>
+                                        <th class="py-3 px-4 text-right">Saldo Atual</th>
+                                        <th class="py-3 px-4 text-right">Estoque Minimo</th>
+                                        <th class="py-3 px-4 text-right">Deficit</th>
+                                        <th class="py-3 px-4 text-right">Acao Rapida</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-sm">
+                                    <template x-if="alertasFiltrados.length === 0">
+                                        <tr>
+                                            <td colspan="7" class="py-10 text-center text-slate-500 text-xs">
+                                                Nenhum alerta de reposicao encontrado para o filtro selecionado.
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <template x-for="item in alertasFiltrados" :key="item.id">
+                                        <tr class="hover:bg-slate-50/90 transition">
+                                            <td class="py-3 px-4">
+                                                <span
+                                                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold"
+                                                    :class="item.situacaoEstoque === 'ZERADO'
+                                                    ? 'bg-rose-100 text-rose-700 border border-rose-200'
+                                                    : 'bg-amber-100 text-amber-800 border border-amber-200'">
+                                                    <span class="w-1.5 h-1.5 rounded-full"
+                                                        :class="item.situacaoEstoque === 'ZERADO' ? 'bg-rose-600' : 'bg-amber-500'"></span>
+                                                    <span
+                                                        x-text="item.situacaoEstoque === 'ZERADO' ? 'ESTOQUE ZERADO' : 'ESTOQUE CRITICO'"></span>
+                                                </span>
+                                            </td>
+                                            <td class="py-3 px-4">
+                                                <div class="font-mono text-xs text-slate-500" x-text="item.codigoSku">
+                                                </div>
+                                                <div class="font-semibold text-slate-900" x-text="item.nome"></div>
+                                            </td>
+                                            <td class="py-3 px-4 text-xs text-slate-600" x-text="item.categoriaNome">
+                                            </td>
+                                            <td class="py-3 px-4 text-right font-bold"
+                                                :class="item.estoqueAtual <= 0 ? 'text-rose-600' : 'text-amber-700'">
+                                                <span x-text="formatarNumero(item.estoqueAtual)"></span>
+                                                <span class="text-xs font-normal text-slate-400"
+                                                    x-text="item.unidade"></span>
+                                            </td>
+                                            <td class="py-3 px-4 text-right text-slate-600">
+                                                <span x-text="formatarNumero(item.estoqueMinimo)"></span>
+                                                <span class="text-xs text-slate-400" x-text="item.unidade"></span>
+                                            </td>
+                                            <td class="py-3 px-4 text-right">
+                                                <span class="text-xs font-bold text-rose-600"
+                                                    x-text="'-' + formatarNumero(item.deficitReposicao) + ' ' + item.unidade"></span>
+                                            </td>
+                                            <td class="py-3 px-4 text-right">
+                                                <button @click="abrirModalReposicaoRapida(item)"
+                                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-2xs transition">
+                                                    <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
+                                                    <span>Repor Agora</span>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Grid Inferior: Movimentacoes Recentes + Distribuicao por Categoria -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Ultimas Movimentacoes -->
+                        <div
+                            class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                            <div
+                                class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Ultimas
+                                        Movimentacoes Registradas</h3>
+                                    <p class="text-xs text-slate-500 mt-0.5">Historico recente de entradas, saidas e
+                                        ajustes</p>
+                                </div>
+                                <a href="/movimentacoes.html"
+                                    class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                                    Ver todas →
+                                </a>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr
+                                            class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                            <th class="py-2.5 px-4">Data/Hora</th>
+                                            <th class="py-2.5 px-4">Produto</th>
+                                            <th class="py-2.5 px-4">Tipo</th>
+                                            <th class="py-2.5 px-4 text-right">Qtd</th>
+                                            <th class="py-2.5 px-4 text-right">Saldo Final</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100 text-xs">
+                                        <template x-for="mov in movimentacoesRecentes" :key="mov.id">
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap"
+                                                    x-text="formatarDataHora(mov.criadoEm)"></td>
+                                                <td class="py-2.5 px-4">
+                                                    <span class="font-mono text-[11px] text-slate-400"
+                                                        x-text="mov.produtoSku"></span>
+                                                    <div class="font-semibold text-slate-800" x-text="mov.produtoNome">
+                                                    </div>
+                                                    <div class="text-[11px] text-slate-400" x-text="mov.motivo"></div>
+                                                </td>
+                                                <td class="py-2.5 px-4">
+                                                    <span class="px-2 py-0.5 rounded-full text-[11px] font-bold" :class="{
+                                                        'bg-emerald-100 text-emerald-700': mov.tipo === 'ENTRADA',
+                                                        'bg-rose-100 text-rose-700': mov.tipo === 'SAIDA',
+                                                        'bg-blue-100 text-blue-700': mov.tipo === 'AJUSTE'
+                                                    }" x-text="mov.tipo"></span>
+                                                </td>
+                                                <td class="py-2.5 px-4 text-right font-bold"
+                                                    x-text="formatarNumero(mov.quantidade) + ' ' + mov.produtoUnidade">
+                                                </td>
+                                                <td class="py-2.5 px-4 text-right text-slate-700">
+                                                    <span class="text-slate-400"
+                                                        x-text="formatarNumero(mov.estoqueAnterior)"></span>
+                                                    <span>→</span>
+                                                    <strong x-text="formatarNumero(mov.estoqueNovo)"></strong>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Resumo por Categoria -->
+                        <div
+                            class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden flex flex-col">
+                            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+                                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Estoque por
+                                    Categoria</h3>
+                                <p class="text-xs text-slate-500 mt-0.5">Distribuicao financeira e alertas por grupo</p>
+                            </div>
+                            <div class="p-4 space-y-3 flex-1">
+                                <template x-for="cat in resumoCategorias" :key="cat.id">
+                                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-xs font-bold text-slate-800" x-text="cat.nome"></span>
+                                            <template x-if="cat.alertasCategoria > 0">
+                                                <span
+                                                    class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700"
+                                                    x-text="cat.alertasCategoria + ' alerta(s)'"></span>
+                                            </template>
+                                        </div>
+                                        <div class="flex items-center justify-between text-xs text-slate-500 mt-1.5">
+                                            <span
+                                                x-text="cat.totalProdutos + ' SKU(s) • ' + formatarNumero(cat.quantidadeTotal) + ' un.'"></span>
+                                            <span class="font-semibold text-slate-800"
+                                                x-text="formatarMoeda(cat.valorCustoTotal)"></span>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- Footer Compartilhado -->
+            <div id="slot-footer"></div>
+        </div>
+    </div>
+
+    <!-- Modal de Reposicao Rapida -->
+    <div x-show="modalReposicaoAberto" x-transition.opacity style="display: none;"
+        class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div @click.outside="modalReposicaoAberto = false"
+            class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Reposicao Rapida de Estoque
+                    </h3>
+                    <p class="text-xs text-slate-500 mt-0.5"
+                        x-text="formularioReposicao.produtoSku + ' — ' + formularioReposicao.produtoNome"></p>
+                </div>
+                <button @click="modalReposicaoAberto = false" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <form @submit.prevent="confirmarReposicaoRapida()" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div>
+                        <span class="text-slate-500">Saldo Atual:</span>
+                        <div class="text-sm font-bold text-rose-600"
+                            x-text="formularioReposicao.estoqueAtual + ' ' + formularioReposicao.unidade"></div>
+                    </div>
+                    <div>
+                        <span class="text-slate-500">Estoque Minimo:</span>
+                        <div class="text-sm font-bold text-slate-800"
+                            x-text="formularioReposicao.estoqueMinimo + ' ' + formularioReposicao.unidade"></div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Quantidade de Entrada a Somar *</label>
+                    <input type="number" step="1" min="1" inputmode="numeric" required
+                        x-model="formularioReposicao.quantidade"
+                        @keydown="if(['.', ',', 'e', 'E', '-', '+'].includes($event.key)) $event.preventDefault()"
+                        @input="normalizarQuantidadeReposicao($event)"
+                        class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600" />
+                    <p class="text-[11px] text-slate-500 mt-1">
+                        Saldo apos entrada:
+                        <strong class="text-emerald-700"
+                            x-text="(Number(formularioReposicao.estoqueAtual) + Number(formularioReposicao.quantidade || 0)) + ' ' + formularioReposicao.unidade"></strong>
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Motivo da Entrada *</label>
+                    <input type="text" required x-model="formularioReposicao.motivo"
+                        class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600" />
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Observacao (Nota Fiscal /
+                        Fornecedor)</label>
+                    <input type="text" x-model="formularioReposicao.observacao"
+                        placeholder="Ex: NF 4590 - Reposicao emergencial"
+                        class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600" />
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="modalReposicaoAberto = false"
+                        class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                        Cancelar
+                    </button>
+                    <button type="submit" :disabled="salvandoReposicao"
+                        class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm disabled:opacity-50">
+                        <span x-text="salvandoReposicao ? 'Registrando...' : 'Confirmar'"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toasts Compartilhados -->
+    <div id="slot-toasts"></div>
+</body>
+
+</html>

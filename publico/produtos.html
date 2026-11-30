@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cadastro de Produtos | EstoquePro UFC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/apis/painel.api.js"></script>
+    <script src="/js/apis/categoria.api.js"></script>
+    <script src="/js/apis/produto.api.js"></script>
+    <script src="/js/layout.js"></script>
+    <script src="/js/paginas/produtos.pagina.js"></script>
+</head>
+
+<body class="bg-slate-100 text-slate-800 antialiased" x-data="paginaProdutos()" x-init="inicializar()">
+    <div class="h-screen h-[100dvh] flex overflow-hidden">
+        <div id="slot-sidebar"></div>
+
+        <div class="flex-1 flex flex-col min-w-0 h-full">
+            <div id="slot-topbar"></div>
+
+            <main class="flex-1 min-h-0 overflow-y-auto" @scroll="fecharMenuAcoes()">
+                <div class="p-4 lg:p-8 space-y-6 max-w-7xl w-full mx-auto">
+                <!-- Barra de Acoes e Filtros -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                    <div
+                        class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600">Catalogo de Produtos
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Cadastre novos itens, defina o estoque minimo de
+                                alerta ou edite informacoes</p>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <button @click="modalCategoriaAberto = true"
+                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                                <i data-lucide="folder-plus" class="w-4 h-4 text-indigo-600"></i>
+                                <span>Nova Categoria</span>
+                            </button>
+                            <button @click="abrirModalNovoProduto()"
+                                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                <span>Novo Produto</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Filtros -->
+                    <div class="p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                        <div class="lg:col-span-2">
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Buscar por Nome, SKU ou
+                                Descricao</label>
+                            <input type="text" x-model="filtros.busca" @input.debounce.300ms="carregarProdutos()"
+                                placeholder="Ex: HW-001, Teclado, SSD..."
+                                class="w-full px-3.5 py-2 text-xs rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600" />
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Categoria</label>
+                            <select x-model="filtros.categoriaId" @change="carregarProdutos()"
+                                class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-indigo-600">
+                                <option value="">Todas as categorias</option>
+                                <template x-for="cat in categorias" :key="cat.id">
+                                    <option :value="cat.id" x-text="cat.nome"></option>
+                                </template>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Situacao do
+                                Estoque</label>
+                            <select x-model="filtros.situacao" @change="carregarProdutos()"
+                                class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-indigo-600">
+                                <option value="TODOS">Todas as situacoes</option>
+                                <option value="REPOSICAO">Em Alerta (Critico + Zerado)</option>
+                                <option value="ZERADO">Somente Zerados</option>
+                                <option value="CRITICO">Somente Criticos</option>
+                                <option value="NORMAL">Estoque Normal</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Ordenacao</label>
+                            <select x-model="filtros.ordenarPor" @change="carregarProdutos()"
+                                class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-indigo-600">
+                                <option value="NOME">Nome (A-Z)</option>
+                                <option value="SKU">Codigo SKU</option>
+                                <option value="MENOR_ESTOQUE">Menor Estoque</option>
+                                <option value="MAIOR_ESTOQUE">Maior Estoque</option>
+                                <option value="MAIOR_VALOR">Maior Valor em Estoque</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabela de Produtos -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+                    <div
+                        class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs text-slate-600">
+                        <span>Total listado: <strong x-text="produtos.length"></strong> produto(s)</span>
+                        <button @click="limparFiltros()" class="text-indigo-600 hover:underline font-medium">Limpar
+                            filtros</button>
+                    </div>
+
+                    <div class="overflow-x-auto" @scroll="fecharMenuAcoes()">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr
+                                    class="bg-slate-50/70 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3 px-4">SKU</th>
+                                    <th class="py-3 px-4">Produto</th>
+                                    <th class="py-3 px-4">Categoria</th>
+                                    <th class="py-3 px-4 text-right">Custo / Venda</th>
+                                    <th class="py-3 px-4 text-right">Saldo / Minimo</th>
+                                    <th class="py-3 px-4">Status de Estoque</th>
+                                    <th class="py-3 px-4 text-right">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                <template x-if="produtos.length === 0">
+                                    <tr>
+                                        <td colspan="7" class="py-12 text-center text-slate-500 text-xs">
+                                            Nenhum produto encontrado com os criterios informados.
+                                        </td>
+                                    </tr>
+                                </template>
+                                <template x-for="prod in produtos" :key="prod.id">
+                                    <tr class="hover:bg-slate-50/90 transition">
+                                        <td class="py-3 px-4 font-mono text-xs font-bold text-slate-700"
+                                            x-text="prod.codigoSku"></td>
+                                        <td class="py-3 px-4">
+                                            <div class="font-semibold text-slate-900" x-text="prod.nome"></div>
+                                            <div class="text-xs text-slate-400 truncate max-w-xs"
+                                                x-text="prod.descricao || 'Sem descricao adicional'"></div>
+                                        </td>
+                                        <td class="py-3 px-4 text-xs text-slate-600" x-text="prod.categoriaNome"></td>
+                                        <td class="py-3 px-4 text-right text-xs">
+                                            <div class="text-slate-500">Custo: <span
+                                                    x-text="formatarMoeda(prod.precoCusto)"></span></div>
+                                            <div class="font-bold text-slate-800">Venda: <span
+                                                    x-text="formatarMoeda(prod.precoVenda)"></span></div>
+                                        </td>
+                                        <td class="py-3 px-4 text-right">
+                                            <div class="font-bold text-slate-900">
+                                                <span x-text="formatarNumero(prod.estoqueAtual)"></span>
+                                                <span class="text-xs font-normal text-slate-400"
+                                                    x-text="prod.unidade"></span>
+                                            </div>
+                                            <div class="text-[11px] text-slate-400">
+                                                Min: <span x-text="formatarNumero(prod.estoqueMinimo)"></span>
+                                            </div>
+                                        </td>
+                                        <td class="py-3 px-4">
+                                            <span
+                                                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold"
+                                                :class="{
+                                                    'bg-rose-100 text-rose-700': prod.situacaoEstoque === 'ZERADO',
+                                                    'bg-amber-100 text-amber-800': prod.situacaoEstoque === 'CRITICO',
+                                                    'bg-emerald-100 text-emerald-700': prod.situacaoEstoque === 'NORMAL'
+                                                }" x-text="prod.situacaoEstoque"></span>
+                                        </td>
+                                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                                            <button type="button" @click.stop="alternarMenuAcoes(prod, $event)"
+                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer"
+                                                :class="produtoMenuAcoes && produtoMenuAcoes.id === prod.id
+                                                    ? 'border-indigo-300 bg-indigo-50 text-indigo-700 shadow-2xs'
+                                                    : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'"
+                                                title="Opcoes do produto">
+                                                <span>Ações</span>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                                    stroke-linejoin="round"
+                                                    class="w-3.5 h-3.5 transition-transform duration-150"
+                                                    :class="produtoMenuAcoes && produtoMenuAcoes.id === prod.id ? 'rotate-180 text-indigo-600' : 'text-slate-400'">
+                                                    <path d="m6 9 6 6 6-6" />
+                                                </svg>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                </div>
+            </main>
+
+            <div id="slot-footer"></div>
+        </div>
+    </div>
+
+    <!-- Dropdown Flutuante de Acoes do Produto -->
+    <div x-show="produtoMenuAcoes !== null" x-transition:enter="transition ease-out duration-100"
+        x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100"
+        x-transition:leave="transition ease-in duration-75" x-transition:leave-start="opacity-100 scale-100"
+        x-transition:leave-end="opacity-0 scale-95" @click.outside="fecharMenuAcoes()"
+        @keydown.escape.window="fecharMenuAcoes()" @scroll.window="fecharMenuAcoes()" @resize.window="fecharMenuAcoes()"
+        :style="estiloMenuAcoes()" style="display: none;"
+        class="fixed z-40 w-44 rounded-xl bg-white border border-slate-200 shadow-xl py-1.5 text-xs select-none">
+        <a :href="produtoMenuAcoes ? '/movimentacoes.html?produtoId=' + produtoMenuAcoes.id : '#'"
+            class="flex items-center gap-2.5 px-3.5 py-2 font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                class="w-3.5 h-3.5 text-slate-500 shrink-0">
+                <path d="m16 3 4 4-4 4" />
+                <path d="M20 7H4" />
+                <path d="m8 21-4-4 4-4" />
+                <path d="M4 17h16" />
+            </svg>
+            <span>Movimentar</span>
+        </a>
+        <button type="button" @click="editarProdutoDoMenu()"
+            class="w-full flex items-center gap-2.5 px-3.5 py-2 font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition text-left cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                class="w-3.5 h-3.5 text-indigo-600 shrink-0">
+                <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                <path d="m15 5 4 4" />
+            </svg>
+            <span>Editar</span>
+        </button>
+        <div class="my-1 border-t border-slate-100"></div>
+        <button type="button" @click="excluirProdutoDoMenu()"
+            class="w-full flex items-center gap-2.5 px-3.5 py-2 font-semibold text-rose-600 hover:bg-rose-50 transition text-left cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                class="w-3.5 h-3.5 text-rose-600 shrink-0">
+                <path d="M3 6h18" />
+                <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                <line x1="10" x2="10" y1="11" y2="17" />
+                <line x1="14" x2="14" y1="11" y2="17" />
+            </svg>
+            <span>Excluir</span>
+        </button>
+    </div>
+
+    <!-- Modal Cadastro / Edicao de Produto -->
+    <div x-show="modalProdutoAberto" x-transition.opacity style="display: none;"
+        class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div @click.outside="modalProdutoAberto = false"
+            class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden my-8">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600"
+                        x-text="modoEdicao ? 'Editar Produto' : 'Cadastrar Novo Produto'"></h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Preencha os dados cadastrais e o limite de alerta de
+                        reposicao</p>
+                </div>
+                <button @click="modalProdutoAberto = false" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+
+            <form @submit.prevent="salvarProduto()" class="p-6 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Codigo SKU *</label>
+                        <input type="text" required x-model="formulario.codigoSku" placeholder="Ex: HW-010"
+                            class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 uppercase focus:outline-none focus:border-indigo-600" />
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nome do Produto *</label>
+                        <input type="text" required x-model="formulario.nome" placeholder="Ex: Monitor Ultrawide 29 IPS"
+                            class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Categoria</label>
+                        <select x-model="formulario.categoriaId"
+                            class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-indigo-600">
+                            <option value="">Sem categoria</option>
+                            <template x-for="cat in categorias" :key="cat.id">
+                                <option :value="cat.id" x-text="cat.nome"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Unidade de Medida *</label>
+                        <select x-model="formulario.unidade"
+                            class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:border-indigo-600">
+                            <option value="UN">UN - Unidade</option>
+                            <option value="CX">CX - Caixa</option>
+                            <option value="PCT">PCT - Pacote / Resma</option>
+                            <option value="KG">KG - Quilograma</option>
+                            <option value="LT">LT - Litro</option>
+                            <option value="MT">MT - Metro</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Descricao / Especificacao Tecnica</label>
+                    <textarea rows="2" x-model="formulario.descricao"
+                        placeholder="Detalhes do produto, marca, modelo ou localizacao na prateleira..."
+                        class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600"></textarea>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Preco Custo (R$)</label>
+                        <input type="number" step="0.01" min="0" required x-model="formulario.precoCusto"
+                            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Preco Venda (R$)</label>
+                        <input type="number" step="0.01" min="0" required x-model="formulario.precoVenda"
+                            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Estoque Atual</label>
+                        <input type="number" step="0.01" min="0" required x-model="formulario.estoqueAtual"
+                            class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600" />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-rose-700 mb-1">Estoque Minimo *</label>
+                        <input type="number" step="0.01" min="0" required x-model="formulario.estoqueMinimo"
+                            class="w-full px-3 py-2 text-sm rounded-xl border border-rose-300 bg-rose-50/40 focus:outline-none focus:border-rose-600" />
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
+                    <button type="button" @click="modalProdutoAberto = false"
+                        class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                        Cancelar
+                    </button>
+                    <button type="submit" :disabled="salvando"
+                        class="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm disabled:opacity-50">
+                        <span
+                            x-text="salvando ? 'Salvando...' : (modoEdicao ? 'Salvar Alteracoes' : 'Cadastrar Produto')"></span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Nova Categoria -->
+    <div x-show="modalCategoriaAberto" x-transition.opacity style="display: none;"
+        class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div @click.outside="modalCategoriaAberto = false"
+            class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Nova Categoria de Produtos</h3>
+                <button @click="modalCategoriaAberto = false" class="text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <form @submit.prevent="salvarNovaCategoria()" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Nome da Categoria *</label>
+                    <input type="text" required x-model="novaCategoria.nome" placeholder="Ex: Equipamentos Audiovisuais"
+                        class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600" />
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Descricao</label>
+                    <input type="text" x-model="novaCategoria.descricao" placeholder="Breve descricao do grupo de itens"
+                        class="w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:border-indigo-600" />
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2">
+                    <button type="button" @click="modalCategoriaAberto = false"
+                        class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                        class="px-5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white">
+                        Criar Categoria
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="slot-toasts"></div>
+</body>
+
+</html>
