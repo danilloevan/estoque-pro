@@ -2,6 +2,9 @@
 
 Trabalho Final da disciplina de **Linguagem de Programação Script** — Universidade Federal do Ceará (UFC).
 
+Aluno: Danillo Evangelista Cabral
+Matrícula: 387967
+
 Aplicação web full-stack para gerenciamento de estoque, permitindo o controle de produtos, categorias, entradas e saídas, consultas e importação via planilhas.
 
 ## Funcionalidades
